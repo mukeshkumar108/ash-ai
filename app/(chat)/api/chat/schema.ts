@@ -8,12 +8,28 @@ const textPartSchema = z.object({
 
 const filePartSchema = z.object({
   type: z.enum(['file']),
+  // Must match the Companion Runtime's FilePart: the Runtime keeps the original and reads it.
   mediaType: z.enum([
     'image/jpeg',
     'image/png',
     'image/webp',
     'image/heic',
     'image/heif',
+    'application/pdf',
+    'text/plain',
+    'text/markdown',
+    'text/csv',
+    'text/html',
+    'application/json',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/flac',
+    'video/mp4',
+    'video/webm',
+    'video/quicktime',
   ]),
   name: z.string().min(1).max(100),
   url: z.string().url(),
