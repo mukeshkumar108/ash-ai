@@ -1,4 +1,6 @@
 'use client';
+
+import { CapabilityCards } from './capability-cards';
 import { AnimatePresence, motion } from 'framer-motion';
 import { memo, useState, useEffect, type ReactNode } from 'react';
 import type { Vote } from '@/lib/db/schema';
@@ -164,6 +166,10 @@ const PurePreviewMessage = ({
               if (type === 'reasoning' && part.text?.trim().length > 0) {
                 /* Hide reasoning from users - only used for internal processing */
                 return null;
+              }
+
+              if (type === 'data-cards') {
+                return <CapabilityCards key={key} cards={part.data} />;
               }
 
               if (type === 'data-research') {

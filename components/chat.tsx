@@ -1,5 +1,7 @@
 'use client';
 
+import { CARD_ANSWER_EVENT } from '@/lib/runtime-cards';
+
 import { DefaultChatTransport } from 'ai';
 import { useChat } from '@ai-sdk/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -344,6 +346,17 @@ export function Chat({
       }
     };
   }, [messages, reconcileChatFromServer, status]);
+
+  // An answer given inside a card (a quiz option, a slider) is the person's next message.
+  useEffect(() => {
+    const onAnswer = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail;
+      if (!text || isReadonly) return;
+      sendMessage({ role: 'user' as const, parts: [{ type: 'text', text }] });
+    };
+    window.addEventListener(CARD_ANSWER_EVENT, onAnswer);
+    return () => window.removeEventListener(CARD_ANSWER_EVENT, onAnswer);
+  }, [sendMessage, isReadonly]);
 
   useEffect(() => {
     if (query && !hasAppendedQuery) {

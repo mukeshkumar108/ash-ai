@@ -1,3 +1,4 @@
+import { cardsOf } from '@/lib/runtime-cards';
 import { createUIMessageStream, JsonToSseTransformStream } from 'ai';
 import type { z } from 'zod';
 import { auth } from '@/app/(auth)/auth';
@@ -619,7 +620,11 @@ export async function POST(request: Request) {
               if (!completed)
                 throw new Error('Companion Runtime stream had no completion');
 
+              const madeCards = cardsOf(completed.execution_metadata);
+              if (madeCards.length) dataStream.write({ type: 'data-cards', data: madeCards });
+
               await persistRuntimeReply({
+                cards: madeCards,
                 assistantText: completed.assistant_message,
                 beats: completed.beats,
                 beatDelivery: completed.beat_delivery,
@@ -1109,6 +1114,9 @@ export async function POST(request: Request) {
             ? [{ type: 'data-research', data: researchTrace }]
             : []),
           ...assistantTextParts,
+          ...(cardsOf(runtimeCompleted?.execution_metadata).length
+            ? [{ type: 'data-cards' as const, data: cardsOf(runtimeCompleted?.execution_metadata) }]
+            : []),
         ],
         createdAt: assistantCreatedAt,
         attachments: [],
@@ -1295,6 +1303,8 @@ export async function POST(request: Request) {
             });
             dataStream.write({ type: 'text-end', id: textPartId });
           }
+          const replyCards = cardsOf(runtimeCompleted?.execution_metadata);
+          if (replyCards.length) dataStream.write({ type: 'data-cards', data: replyCards });
           dataStream.write({ type: 'finish' });
         },
         generateId: generateUUID,

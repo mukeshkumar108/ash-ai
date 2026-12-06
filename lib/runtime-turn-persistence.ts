@@ -1,3 +1,4 @@
+import type { RuntimeCard } from './runtime-cards';
 import 'server-only';
 
 import { after } from 'next/server';
@@ -41,6 +42,7 @@ export async function persistRuntimeReply(input: {
   beats?: string[] | null;
   beatDelivery?: Array<{ kind: 'immediate' | 'continuation'; available_after_ms: number }> | null;
   nextSessionState?: unknown;
+  cards?: RuntimeCard[];
   assistantId: string;
   chatId: string;
   userId: string;
@@ -100,7 +102,8 @@ export async function persistRuntimeReply(input: {
     .values({
       id: assistantId,
       role: 'assistant',
-      parts: textParts,
+      // What the reply made or showed is part of the message, so it is still there on reload.
+      parts: input.cards?.length ? [...textParts, { type: 'data-cards' as const, data: input.cards }] : textParts,
       createdAt: assistantCreatedAt,
       attachments: [],
       chatId,

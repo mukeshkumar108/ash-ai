@@ -1,3 +1,4 @@
+import type { RuntimeCard } from './runtime-cards';
 import { z } from 'zod';
 import type { UIMessage } from 'ai';
 import type { ArtifactKind } from '@/components/artifact';
@@ -50,6 +51,7 @@ export type CustomUIDataTypes = {
   clear: null;
   finish: null;
   research: ResearchTrace;
+  cards: RuntimeCard[];
   transcriptReliability: TranscriptReliability;
   beatDelivery: {
     beatIndex: number;
