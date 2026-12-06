@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { ownsObject } from './object-ownership';
 import { presignGetUrl } from './storage';
 
 import { isPrivateBlobUrl, getBlobPathname } from './blob';
@@ -11,6 +12,7 @@ const presignBlobUrl = (pathname: string) =>
 
 export async function presignFilePartUrls<T extends { parts: unknown[] }>(
   messages: T[],
+  userId: string,
 ): Promise<T[]> {
   const cache = new Map<string, Promise<string>>();
 
@@ -29,6 +31,8 @@ export async function presignFilePartUrls<T extends { parts: unknown[] }>(
           if (typeof part !== 'object' || part === null) return part;
           const p = part as { type?: string; url?: string };
           if (p.type !== 'file' || !p.url || !isPrivateBlobUrl(p.url)) return part;
+          // A message is client input: never sign a link to someone else's file.
+          if (!ownsObject(userId, getBlobPathname(p.url))) return part;
           return { ...p, url: await resolvePresigned(getBlobPathname(p.url)) };
         }),
       );

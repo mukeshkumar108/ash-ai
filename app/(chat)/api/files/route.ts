@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { auth } from '@/app/(auth)/auth';
 import { deleteObject, getObject } from '@/lib/storage';
+import { ownsObject } from '@/lib/object-ownership';
 
 export const runtime = 'nodejs';
 
@@ -17,6 +18,10 @@ export async function GET(request: Request) {
 
   if (!pathname) {
     return NextResponse.json({ error: 'Missing pathname' }, { status: 400 });
+  }
+
+  if (!ownsObject(session.user.id, pathname)) {
+    return new NextResponse('Not found', { status: 404 });
   }
 
   try {
@@ -52,8 +57,8 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Missing pathname' }, { status: 400 });
   }
 
-  if (pathname.includes('..') || pathname.startsWith('/')) {
-    return NextResponse.json({ error: 'Invalid pathname' }, { status: 400 });
+  if (!ownsObject(session.user.id, pathname)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   try {

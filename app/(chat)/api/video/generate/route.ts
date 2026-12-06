@@ -1,3 +1,4 @@
+import { ownsObject, userObjectPrefix } from '@/lib/object-ownership';
 import { putObject } from '@/lib/storage';
 import { NextResponse } from 'next/server';
 
@@ -94,7 +95,10 @@ export async function POST(request: Request) {
 
   // Resolve the private blob inputs to data URIs (Replicate cannot fetch our
   // private blob URLs). The start image is mandatory.
-  const startUri = await readPrivateBlobDataUri(body.startImagePathname);
+  // Pathnames come from the client: only this person's own objects are read.
+  const readOwn = async (pathname: unknown) =>
+    ownsObject(session.user.id, pathname) ? readPrivateBlobDataUri(pathname) : null;
+  const startUri = await readOwn(body.startImagePathname);
   if (!startUri) {
     return NextResponse.json(
       { error: 'Start image could not be loaded' },
@@ -106,14 +110,14 @@ export async function POST(request: Request) {
     model.capabilities.supportsEndFrame &&
     typeof body.endFramePathname === 'string' &&
     body.endFramePathname.length > 0
-      ? await readPrivateBlobDataUri(body.endFramePathname)
+      ? await readOwn(body.endFramePathname)
       : null;
 
   const audioUri =
     model.capabilities.supportsAudio &&
     typeof body.audioPathname === 'string' &&
     body.audioPathname.length > 0
-      ? await readPrivateBlobDataUri(body.audioPathname)
+      ? await readOwn(body.audioPathname)
       : null;
 
   if (endFrameUri === null && body.endFramePathname) {
@@ -211,7 +215,7 @@ export async function POST(request: Request) {
       const contentType =
         download.headers.get('content-type')?.split(';')[0] || 'video/mp4';
 
-      const blob = await putObject(`video-gen/${Date.now()}.mp4`, buffer, { contentType });
+      const blob = await putObject(`${userObjectPrefix(session.user.id)}video-gen/${Date.now()}.mp4`, buffer, { contentType });
 
       results.push({
         url: blob.url,

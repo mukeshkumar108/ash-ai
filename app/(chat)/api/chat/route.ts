@@ -454,7 +454,7 @@ export async function POST(request: Request) {
 
       // The one conversational path: Companion Runtime. No local fallback.
       {
-        const runtimeMessages = await presignFilePartUrls(uiMessages);
+        const runtimeMessages = await presignFilePartUrls(uiMessages, session.user.id);
         const runtimeCurrent = runtimeMessages.at(-1);
         const runtimeTurnInput = buildCompanionRuntimeTurnInput({
           turnId: message.id,
@@ -751,7 +751,7 @@ export async function POST(request: Request) {
         }));
       }
 
-      const presignedMessages = await presignFilePartUrls(messagesToSend);
+      const presignedMessages = await presignFilePartUrls(messagesToSend, session.user.id);
       const turnPacket = turnDecision
         ? createToolLanePacket({
             decision: turnDecision,

@@ -1,3 +1,4 @@
+import { userObjectPrefix } from '@/lib/object-ownership';
 import { putObject } from '@/lib/storage';
 import { NextResponse } from 'next/server';
 
@@ -276,7 +277,7 @@ export async function POST(request: Request) {
       const contentType =
         download.headers.get('content-type')?.split(';')[0] || 'image/png';
 
-      const blob = await putObject(`image-gen/${Date.now()}.img`, buffer, { contentType });
+      const blob = await putObject(`${userObjectPrefix(session.user.id)}image-gen/${Date.now()}.img`, buffer, { contentType });
 
       results.push({
         url: blob.url,

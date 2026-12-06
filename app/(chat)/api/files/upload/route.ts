@@ -1,4 +1,5 @@
 import { putObject } from '@/lib/storage';
+import { userObjectPrefix } from '@/lib/object-ownership';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -74,7 +75,8 @@ export async function POST(request: Request) {
     const fileBuffer = await file.arrayBuffer();
 
     try {
-      const data = await putObject(`${filename}`, fileBuffer, {
+      const safeName = filename.split(/[\\/]/).pop()?.replace(/^\.+/, '') || 'file';
+      const data = await putObject(`${userObjectPrefix(session.user.id)}${safeName}`, fileBuffer, {
         contentType: file.type,
       });
 
