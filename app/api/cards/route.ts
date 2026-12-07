@@ -33,11 +33,13 @@ export async function GET(request: Request) {
           ? `${base}/v1/content/${id}/media?companion_id=sophie`
           : kind === 'video'
             ? `${base}/v1/users/${user}/videos/${id}?companion_id=sophie`
-            : null;
+            : kind === 'audio'
+              ? `${base}/v1/users/${user}/audio/${id}?companion_id=sophie`
+              : null;
   if (!url) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const upstream = await fetch(url, { headers: { 'X-Companion-Runtime-Key': secret }, cache: 'no-store' });
-  // A clip still being made: the card asks again.
+  // A clip or piece of music still being made: the card asks again.
   if (upstream.status === 202) return new NextResponse(null, { status: 202 });
   if (!upstream.ok || !upstream.body) return NextResponse.json({ error: 'Not found' }, { status: upstream.status === 410 ? 410 : 404 });
 

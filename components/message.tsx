@@ -1,6 +1,6 @@
 'use client';
 
-import { CapabilityCards } from './capability-cards';
+import { CapabilityCards, ReplyWithCards } from './capability-cards';
 import { AnimatePresence, motion } from 'framer-motion';
 import { memo, useState, useEffect, type ReactNode } from 'react';
 import type { Vote } from '@/lib/db/schema';
@@ -169,6 +169,8 @@ const PurePreviewMessage = ({
               }
 
               if (type === 'data-cards') {
+                // With a single piece of text the cards are drawn inside it, where they were made.
+                if (message.parts.filter((p) => p.type === 'text').length === 1 && mode === 'view') return null;
                 return <CapabilityCards key={key} cards={part.data} messageId={message.id} />;
               }
 
@@ -202,10 +204,19 @@ const PurePreviewMessage = ({
                         data-testid="message-content"
                         className="flex flex-col gap-2 w-full group-data-[role=user]/message:w-fit group-data-[role=user]/message:items-end"
                       >
-                        <MessageContent
-                          text={sanitizeText(part.text)}
-                          role={message.role as 'user' | 'assistant'}
-                        />
+                        {message.role === 'assistant' && message.parts.filter((p) => p.type === 'text').length === 1 ? (
+                          <ReplyWithCards
+                            text={sanitizeText(part.text)}
+                            cards={message.parts.flatMap((p) => (p.type === 'data-cards' ? p.data : []))}
+                            messageId={message.id}
+                            words={(text) => <MessageContent text={text} role="assistant" />}
+                          />
+                        ) : (
+                          <MessageContent
+                            text={sanitizeText(part.text)}
+                            role={message.role as 'user' | 'assistant'}
+                          />
+                        )}
                         <div
                           className={cn(
                             'flex flex-wrap items-center gap-2',

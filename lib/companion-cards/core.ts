@@ -20,6 +20,8 @@ export type Component =
   | { kind: 'slider'; prompt: string; min: number; max: number; step: number; unit?: string }
   | { kind: 'chart'; title: string; type: 'bar' | 'line'; labels: string[]; values: number[]; unit?: string }
   | { kind: 'diagram'; title: string; steps: string[] }
+  | { kind: 'table'; title: string; columns: string[]; rows: string[][] }
+  | { kind: 'timeline'; title: string; events: Array<{ when: string; what: string; detail?: string }> }
   | {
       kind: 'lab';
       title: string;
@@ -29,15 +31,45 @@ export type Component =
       predict?: { prompt: string; options: string[] };
       try?: string;
       assumptions?: string;
+      /** True for the hand-checked experiments. Others were put together in the conversation and say so. */
+      checked?: boolean;
     };
 
-export type RuntimeCard =
+export type RuntimeCard = { /** How far into the reply's text this was made, if the reply had begun. */ at?: number } & (
   | { type: 'image' | 'file'; artifact_id: string; name?: string; credit?: string; source_url?: string }
   | { type: 'video'; job_id: string }
+  | { type: 'audio'; artifact_id?: string; job_id?: string; name?: string; title?: string }
   | { type: 'document'; document_id: string; title?: string; version?: number }
   | { type: 'content'; content_id: string; title?: string; kind?: string; minutes?: number; media?: { mime?: string } | null }
   | { type: 'interactive'; component: Component }
-  | { type: 'task'; task_id: string; title: string; when?: string; notified_by?: string[] };
+  | { type: 'task'; task_id: string; title: string; when?: string; notified_by?: string[] });
+
+export type Segment = { text: string } | { cards: Array<{ card: RuntimeCard; index: number }> };
+
+/** The reply's words and its cards in reading order. A card made after the words had begun goes at the end of that paragraph;
+ *  one made before any words goes after them all. `index` is the card's place in the message, which names what is saved in it. */
+export function interleave(text: string, cards: RuntimeCard[]): Segment[] {
+  const placed = new Map<number, Array<{ card: RuntimeCard; index: number }>>();
+  cards.forEach((card, index) => {
+    let at = text.length;
+    if (card.at && card.at > 0 && card.at < text.length) {
+      const next = text.indexOf('\n\n', Math.max(0, card.at - 2));
+      if (next >= 0) at = next;
+    }
+    placed.set(at, [...(placed.get(at) ?? []), { card, index }]);
+  });
+  const out: Segment[] = [];
+  let from = 0;
+  for (const at of [...placed.keys()].sort((a, b) => a - b)) {
+    const words = text.slice(from, at).trim();
+    if (words) out.push({ text: words });
+    out.push({ cards: placed.get(at) ?? [] });
+    from = at;
+  }
+  const rest = text.slice(from).trim();
+  if (rest) out.push({ text: rest });
+  return out;
+}
 
 export function cardsOf(metadata: unknown): RuntimeCard[] {
   const cards = (metadata as { cards?: unknown } | null | undefined)?.cards;

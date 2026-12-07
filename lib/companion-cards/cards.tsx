@@ -2,7 +2,7 @@
 
 // The screen half of the Companion Runtime's cards, for any React product. A product gives it the cards, how to fetch
 // their files, and what to do with an answer. Appearance comes from cards.css and its --cc-* variables.
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import './cards.css';
 import {
@@ -10,36 +10,55 @@ import {
   type Component, type LabVisual, type RuntimeCard,
 } from './core';
 
-export type MediaKind = 'artifact' | 'document' | 'content' | 'video';
+export type MediaKind = 'artifact' | 'document' | 'content' | 'video' | 'audio';
 
 export type CardsHost = {
   /** Where the browser fetches a card's file, through the product's own server. */
   mediaUrl: (kind: MediaKind, id: string, format?: string) => string;
   /** Send what they did as their next message. Return false if it cannot be sent right now. */
   onAnswer: (text: string) => boolean | void;
+  /** Optional: keep what they do in cards on the server too, so it follows them to another device. */
+  state?: {
+    load: (prefix: string) => Promise<Record<string, unknown>>;
+    save: (key: string, value: unknown) => void;
+  };
 };
 
 type Props<K extends Component['kind']> = { c: Extract<Component, { kind: K }>; host: CardsHost; saveAs: string };
 
-/** What they have done in a card, kept in this browser so it is still there after a reload. */
+const Store = createContext<{ state?: CardsHost['state']; held: Record<string, unknown> }>({ held: {} });
+
+/** What they have done in a card, kept in this browser (and by the product's server, if it offers that) so it is still there after a reload. */
 function useSaved<T>(key: string, initial: T): [T, (value: T) => void] {
+  const { state, held } = useContext(Store);
   const [value, setValue] = useState<T>(initial);
+  const touched = useRef(false);
+  const timer = useRef(0);
   useEffect(() => {
     try {
-      const held = window.localStorage.getItem(key);
-      if (held !== null) setValue(JSON.parse(held) as T);
+      const local = window.localStorage.getItem(key);
+      if (local !== null) setValue(JSON.parse(local) as T);
     } catch {
       // Private browsing or full storage: the card simply starts fresh.
     }
   }, [key]);
+  useEffect(() => {
+    // What they did elsewhere arrives a moment later; it never overwrites something they have just done here.
+    if (!touched.current && held[key] !== undefined) setValue(held[key] as T);
+  }, [held, key]);
   return [
     value,
     (next: T) => {
+      touched.current = true;
       setValue(next);
       try {
         window.localStorage.setItem(key, JSON.stringify(next));
       } catch {
         // See above.
+      }
+      if (state) {
+        window.clearTimeout(timer.current);          // a slider moves many times a second: one write when it settles
+        timer.current = window.setTimeout(() => state.save(key, next), 700);
       }
     },
   ];
@@ -359,6 +378,52 @@ function Diagram({ c }: { c: Extract<Component, { kind: 'diagram' }> }) {
   );
 }
 
+function Table({ c }: { c: Extract<Component, { kind: 'table' }> }) {
+  return (
+    <figure className="cc-card">
+      <figcaption className="cc-title">{c.title}</figcaption>
+      <div className="cc-scroll">
+        <table className="cc-table">
+          <thead>
+            <tr>{c.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
+          </thead>
+          <tbody>
+            {c.rows.map((row, r) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: rows never reorder
+              <tr key={r}>
+                {row.map((value, i) => (i === 0 ? <th key={c.columns[i]} scope="row">{value}</th> : <td key={c.columns[i]}>{value}</td>))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  );
+}
+
+function Timeline({ c }: { c: Extract<Component, { kind: 'timeline' }> }) {
+  return (
+    <figure className="cc-card">
+      <figcaption className="cc-title">{c.title}</figcaption>
+      <ol className="cc-timeline">
+        {c.events.map((event) => (
+          <li key={`${event.when}${event.what}`}>
+            <strong>{event.when}</strong>
+            {event.detail ? (
+              <details>
+                <summary>{event.what}</summary>
+                <span className="cc-hint">{event.detail}</span>
+              </details>
+            ) : (
+              <span>{event.what}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
 type Lab = Extract<Component, { kind: 'lab' }>;
 
 function Plot({ lab, visual, settings, top }: { lab: Lab; visual: Extract<LabVisual, { type: 'plot' }>; settings: Record<string, number>; top: Record<string, number> }) {
@@ -496,6 +561,7 @@ function LabCard({ c, host, saveAs }: Props<'lab'>) {
         </>
       )}
       {c.assumptions ? <p className="cc-hint">{c.assumptions}</p> : null}
+      {c.checked ? null : <p className="cc-hint">Put together just now, not a checked experiment: treat the numbers as a sketch.</p>}
     </div>
   );
 }
@@ -523,6 +589,10 @@ function Interactive({ component: c, host, saveAs }: { component: Component; hos
       return <Chart c={c} />;
     case 'diagram':
       return <Diagram c={c} />;
+    case 'table':
+      return <Table c={c} />;
+    case 'timeline':
+      return <Timeline c={c} />;
     case 'lab':
       return <LabCard c={c} {...props} />;
     default:
@@ -530,10 +600,10 @@ function Interactive({ component: c, host, saveAs }: { component: Component; hos
   }
 }
 
-/** A clip takes a minute or two: ask until it is ready, then play it. */
-function Clip({ jobId, host }: { jobId: string; host: CardsHost }) {
+/** A clip or a piece of music takes a while: ask until it is ready, then play it. */
+function Making({ kind, jobId, host }: { kind: 'video' | 'audio'; jobId: string; host: CardsHost }) {
   const [state, setState] = useState<'making' | 'ready' | 'failed'>('making');
-  const url = host.mediaUrl('video', jobId);
+  const url = host.mediaUrl(kind, jobId);
   useEffect(() => {
     let stopped = false;
     let timer = 0;
@@ -546,8 +616,8 @@ function Clip({ jobId, host }: { jobId: string; host: CardsHost }) {
         return setState('ready');
       }
       tries += 1;
-      if (res?.status === 410 || res?.status === 404 || tries > 60) return setState('failed');
-      timer = window.setTimeout(check, 8000);
+      if (res?.status === 410 || res?.status === 404 || tries > 80) return setState('failed');
+      timer = window.setTimeout(check, 6000);
     };
     void check();
     return () => {
@@ -556,34 +626,54 @@ function Clip({ jobId, host }: { jobId: string; host: CardsHost }) {
     };
   }, [url]);
 
-  // biome-ignore lint/a11y/useMediaCaption: generated clips have no caption track
-  if (state === 'ready') return <video controls playsInline className="cc-media" src={url} />;
-  return <div className="cc-card cc-hint">{state === 'making' ? '🎬 Making your clip… this takes a minute or two.' : 'The clip could not be made.'}</div>;
+  // biome-ignore lint/a11y/useMediaCaption: generated media have no caption track
+  if (state === 'ready') return kind === 'video' ? <video controls playsInline className="cc-media" src={url} /> : <audio controls preload="metadata" className="cc-audio" src={url} />;
+  const waiting = kind === 'video' ? '🎬 Making your clip… this takes a minute or two.' : '🎵 Composing… this takes a little while.';
+  const failed = kind === 'video' ? 'The clip could not be made.' : 'The music could not be made.';
+  return <div className="cc-card cc-hint" role="status">{state === 'making' ? waiting : failed}</div>;
+}
+
+function Picture({ card, host }: { card: Extract<RuntimeCard, { type: 'image' | 'file' }>; host: CardsHost }) {
+  const [failed, setFailed] = useState(false);
+  const url = host.mediaUrl('artifact', card.artifact_id);
+  if (failed) return <div className="cc-card cc-hint">The picture “{card.name}” could not be loaded.</div>;
+  return (
+    <figure className="cc-picture">
+      <a href={url} target="_blank" rel="noreferrer">
+        <img src={url} alt={card.name ?? 'Picture'} className="cc-media" onError={() => setFailed(true)} />
+      </a>
+      {card.credit ? (
+        <figcaption className="cc-hint">
+          {card.source_url?.startsWith('https://commons.wikimedia.org/') ? (
+            <a href={card.source_url} target="_blank" rel="noreferrer">{card.name} · {card.credit}</a>
+          ) : (
+            <>{card.name} · {card.credit}</>
+          )}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
 }
 
 function Card({ card, host, saveAs }: { card: RuntimeCard; host: CardsHost; saveAs: string }) {
   switch (card.type) {
-    case 'image': {
-      const url = host.mediaUrl('artifact', card.artifact_id);
-      return (
-        <figure className="cc-picture">
-          <a href={url} target="_blank" rel="noreferrer">
-            <img src={url} alt={card.name ?? 'Picture'} className="cc-media" />
-          </a>
-          {card.credit ? (
-            <figcaption className="cc-hint">
-              {card.source_url?.startsWith('https://commons.wikimedia.org/') ? (
-                <a href={card.source_url} target="_blank" rel="noreferrer">{card.name} · {card.credit}</a>
-              ) : (
-                <>{card.name} · {card.credit}</>
-              )}
-            </figcaption>
-          ) : null}
-        </figure>
-      );
-    }
+    case 'image':
+      return <Picture card={card} host={host} />;
     case 'video':
-      return <Clip jobId={card.job_id} host={host} />;
+      return <Making kind="video" jobId={card.job_id} host={host} />;
+    case 'audio':
+      return (
+        <div className="cc-card">
+          <p className="cc-title">{card.title ?? card.name ?? 'Audio'}</p>
+          {card.job_id ? (
+            <Making kind="audio" jobId={card.job_id} host={host} />
+          ) : (
+            // biome-ignore lint/a11y/useMediaCaption: the words are in the conversation
+            <audio controls preload="metadata" className="cc-audio" src={host.mediaUrl('artifact', card.artifact_id ?? '')} />
+          )}
+          <a className="cc-small cc-link" href={card.job_id ? host.mediaUrl('audio', card.job_id) : host.mediaUrl('artifact', card.artifact_id ?? '')} download={`${card.title ?? 'audio'}.mp3`}>Download</a>
+        </div>
+      );
     case 'file':
       return (
         <a href={host.mediaUrl('artifact', card.artifact_id)} className="cc-card cc-link" download>
@@ -631,15 +721,26 @@ function Card({ card, host, saveAs }: { card: RuntimeCard; host: CardsHost; save
   }
 }
 
-/** `id` names the message these belong to: what a person does in them is remembered under it. */
-export function CompanionCards({ cards, id, host }: { cards: RuntimeCard[]; id: string; host: CardsHost }) {
+/** `id` names the message these belong to: what a person does in them is remembered under it.
+ *  Pass `entries` (from `interleave`) to draw some of a message's cards between its paragraphs; `cards` draws them all. */
+export function CompanionCards({ cards, entries, id, host }: { cards?: RuntimeCard[]; entries?: Array<{ card: RuntimeCard; index: number }>; id: string; host: CardsHost }) {
+  const shown = entries ?? (cards ?? []).map((card, index) => ({ card, index }));
+  const [held, setHeld] = useState<Record<string, unknown>>({});
+  const interactive = shown.some((e) => e.card.type === 'interactive');
+  useEffect(() => {
+    let stopped = false;
+    if (host.state && interactive) host.state.load(`cc:${id}:`).then((found) => !stopped && setHeld(found), () => undefined);
+    return () => {
+      stopped = true;
+    };
+  }, [host.state, id, interactive]);
   return (
-    <div className="cc-cards" data-testid="capability-cards">
-      {cards.map((card, i) => (
-        // Cards of one reply never reorder.
-        // biome-ignore lint/suspicious/noArrayIndexKey: stable list
-        <Card key={i} card={card} host={host} saveAs={`cc:${id}:${i}`} />
-      ))}
-    </div>
+    <Store.Provider value={{ state: host.state, held }}>
+      <div className="cc-cards" data-testid="capability-cards">
+        {shown.map(({ card, index }) => (
+          <Card key={index} card={card} host={host} saveAs={`cc:${id}:${index}`} />
+        ))}
+      </div>
+    </Store.Provider>
   );
 }
