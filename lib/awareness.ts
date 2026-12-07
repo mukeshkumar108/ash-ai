@@ -23,7 +23,7 @@ export type BriefingResult = {
 
 function runtime() {
   const baseUrl = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
-  const secret = process.env.COMPANION_RUNTIME_SECRET?.trim();
+  const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   if (!baseUrl || !secret) throw new Error('COMPANION_RUNTIME_URL and COMPANION_RUNTIME_SECRET are required');
   return { baseUrl, secret };
 }

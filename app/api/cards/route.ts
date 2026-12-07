@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const id = params.get('id') ?? '';
   const format = params.get('format') ?? 'pdf';
   const base = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
-  const secret = process.env.COMPANION_RUNTIME_SECRET?.trim();
+  const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   if (!base || !secret) return NextResponse.json({ error: 'Unavailable' }, { status: 503 });
   if (!ID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

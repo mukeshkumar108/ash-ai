@@ -7,7 +7,7 @@ import 'server-only';
  */
 export async function runtimeFetch(path: string, init?: RequestInit): Promise<Response | null> {
   const base = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
-  const secret = process.env.COMPANION_RUNTIME_SECRET?.trim();
+  const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   if (!base || !secret) return null;
   try {
     return await fetch(`${base}${path}`, {

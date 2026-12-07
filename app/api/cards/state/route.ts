@@ -11,7 +11,7 @@ async function runtimeState(query: string, init?: RequestInit) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const base = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
-  const secret = process.env.COMPANION_RUNTIME_SECRET?.trim();
+  const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   if (!base || !secret) return NextResponse.json({ error: 'Unavailable' }, { status: 503 });
   const upstream = await fetch(`${base}/v1/users/${encodeURIComponent(session.user.id)}/card-state?companion_id=sophie${query}`, {
     ...init,

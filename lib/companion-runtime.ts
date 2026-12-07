@@ -240,7 +240,7 @@ export function buildCompanionRuntimeTurnInput(input: {
 
 function configuration() {
   const baseUrl = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
-  const secret = process.env.COMPANION_RUNTIME_SECRET?.trim();
+  const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   return { baseUrl, secret };
 }
 
