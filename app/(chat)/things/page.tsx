@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { listTasksForUser } from '@/lib/tasks/domain';
 import { listCommitmentCandidates } from '@/lib/synapse-cortex';
 import { ThingsScreen } from '@/components/things/things-screen';
+import { NotificationToggle } from '@/components/things/notification-toggle';
 
 export default async function ThingsPage() {
   const session = await auth();
@@ -14,6 +15,8 @@ export default async function ThingsPage() {
     listCommitmentCandidates({ userId: session.user.id, limit: 20 }),
   ]);
   return (
+    <>
+      <NotificationToggle />
     <ThingsScreen
       initialTasks={tasks.map((task) => ({
         id: task.id,
@@ -42,5 +45,6 @@ export default async function ThingsPage() {
       }))}
       candidatesAvailable={candidates?.available ?? false}
     />
+    </>
   );
 }

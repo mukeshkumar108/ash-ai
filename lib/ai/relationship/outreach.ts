@@ -1,3 +1,4 @@
+import { notifyPerson } from '@/lib/notify-person';
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
@@ -381,6 +382,8 @@ export async function runRelationshipInitiative(
       stage: 'persistence',
       value: { status: 'sent', eventId: claim.eventId, message },
     });
+    // Reach them outside the app too (push / Telegram), if they turned it on.
+    void notifyPerson(input.userId, 'initiative', 'Sophie', text);
     void mirrorAssistantInitiative({
       userId: input.userId,
       chatId: input.chatId,
@@ -530,6 +533,8 @@ export async function deliverRuntimeProactive(
       if (typeof eventId === 'string')
         await consumeCalendarFollowup(userId, eventId, evaluationNow);
     }
+    // Reach them outside the app too (push / Telegram), if they turned it on.
+    void notifyPerson(userId, 'initiative', 'Sophie', runtimeDecision.outbound_text);
     void mirrorAssistantInitiative({
       userId,
       chatId,
