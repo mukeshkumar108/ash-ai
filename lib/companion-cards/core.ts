@@ -38,6 +38,7 @@ export type Component =
 export type RuntimeCard = { /** How far into the reply's text this was made, if the reply had begun. */ at?: number } & (
   | { type: 'image' | 'file'; artifact_id: string; name?: string; credit?: string; source_url?: string }
   | { type: 'video'; job_id: string }
+  | { type: 'job'; job_id: string; title?: string }
   | { type: 'audio'; artifact_id?: string; job_id?: string; name?: string; title?: string }
   | { type: 'document'; document_id: string; title?: string; version?: number }
   | { type: 'content'; content_id: string; title?: string; kind?: string; minutes?: number; media?: { mime?: string } | null }

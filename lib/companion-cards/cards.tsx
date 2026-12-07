@@ -10,7 +10,7 @@ import {
   type Component, type LabVisual, type RuntimeCard,
 } from './core';
 
-export type MediaKind = 'artifact' | 'document' | 'content' | 'video' | 'audio';
+export type MediaKind = 'artifact' | 'document' | 'content' | 'video' | 'audio' | 'job';
 
 export type CardsHost = {
   /** Where the browser fetches a card's file, through the product's own server. */
@@ -655,10 +655,59 @@ function Picture({ card, host }: { card: Extract<RuntimeCard, { type: 'image' | 
   );
 }
 
+type JobState = { status: string; progress?: Array<{ did: string }>; result?: { document_id?: string; sources?: number } };
+
+/** Work carried on in the background: what it has actually done so far, and the result when there is one. */
+function Work({ card, host }: { card: Extract<RuntimeCard, { type: 'job' }>; host: CardsHost }) {
+  const [job, setJob] = useState<JobState>({ status: 'queued' });
+  const url = host.mediaUrl('job', card.job_id);
+  useEffect(() => {
+    let stopped = false;
+    let timer = 0;
+    let wait = 4000;
+    const check = async () => {
+      const res = await fetch(url).catch(() => null);
+      if (stopped) return;
+      const next = res?.ok ? ((await res.json()) as JobState) : null;
+      if (next) setJob(next);
+      if (next && ['done', 'failed', 'cancelled'].includes(next.status)) return;
+      if (res?.status === 404) return setJob({ status: 'failed' });
+      wait = Math.min(wait * 1.25, 30000);
+      timer = window.setTimeout(check, wait);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [url]);
+
+  const label: Record<string, string> = { queued: 'Waiting to start', running: 'Working on it', needs_input: 'Needs your answer', done: 'Ready', failed: 'Could not finish', cancelled: 'Stopped' };
+  return (
+    <div className="cc-card">
+      <p className="cc-title">{card.title ?? 'Background work'}</p>
+      <p className="cc-hint" role="status">
+        {label[job.status] ?? job.status}
+        {job.status === 'running' && job.progress?.length ? ` · ${job.progress[job.progress.length - 1].did}` : ''}
+        {job.status === 'done' && job.result?.sources ? ` · ${job.result.sources} sources` : ''}
+      </p>
+      {job.status === 'done' && job.result?.document_id ? (
+        <div className="cc-row">
+          {(['pdf', 'docx', 'md'] as const).map((f) => (
+            <a key={f} href={host.mediaUrl('document', job.result?.document_id ?? '', f)} className="cc-small cc-link">{f.toUpperCase()}</a>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Card({ card, host, saveAs }: { card: RuntimeCard; host: CardsHost; saveAs: string }) {
   switch (card.type) {
     case 'image':
       return <Picture card={card} host={host} />;
+    case 'job':
+      return <Work card={card} host={host} />;
     case 'video':
       return <Making kind="video" jobId={card.job_id} host={host} />;
     case 'audio':
