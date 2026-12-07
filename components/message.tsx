@@ -169,7 +169,7 @@ const PurePreviewMessage = ({
               }
 
               if (type === 'data-cards') {
-                return <CapabilityCards key={key} cards={part.data} />;
+                return <CapabilityCards key={key} cards={part.data} messageId={message.id} />;
               }
 
               if (type === 'data-research') {

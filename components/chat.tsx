@@ -352,11 +352,13 @@ export function Chat({
     const onAnswer = (event: Event) => {
       const text = (event as CustomEvent<string>).detail;
       if (!text || isReadonly) return;
+      // Mid-reply: refuse, so the card does not show an answer as sent when it was not.
+      if (status === 'submitted' || status === 'streaming') return event.preventDefault();
       sendMessage({ role: 'user' as const, parts: [{ type: 'text', text }] });
     };
     window.addEventListener(CARD_ANSWER_EVENT, onAnswer);
     return () => window.removeEventListener(CARD_ANSWER_EVENT, onAnswer);
-  }, [sendMessage, isReadonly]);
+  }, [sendMessage, isReadonly, status]);
 
   useEffect(() => {
     if (query && !hasAppendedQuery) {

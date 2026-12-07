@@ -160,7 +160,7 @@ export type CompanionRuntimeTurnInput = {
 type TurnHistoryEntry = {
   id: string;
   role: string;
-  parts: Array<{ type: string; text?: string }>;
+  parts: Array<{ type: string; text?: string; data?: unknown }>;
   metadata?: { createdAt?: string } | null;
 };
 
@@ -172,6 +172,12 @@ type TurnHistoryEntry = {
  * delivery medium and audio provenance. No moves, modes, plans or context
  * packets of their own.
  */
+function shownBy(entry: TurnHistoryEntry, recent: boolean) {
+  if (!recent || entry.role !== 'assistant') return {};
+  const shown = entry.parts.filter((part) => part.type === 'data-cards').flatMap((part) => (Array.isArray(part.data) ? part.data : []));
+  return shown.length ? { shown: shown.slice(-12) } : {};
+}
+
 export function buildCompanionRuntimeTurnInput(input: {
   turnId: string;
   conversationId: string;
@@ -197,7 +203,7 @@ export function buildCompanionRuntimeTurnInput(input: {
     selected_model_id: input.selectedModelAlias,
     current_sanitized_message: input.currentText,
     message_parts: input.currentParts,
-    canonical_history: input.history.map((entry) => ({
+    canonical_history: input.history.map((entry, index) => ({
       id: entry.id,
       role: entry.role,
       content: entry.parts
@@ -208,6 +214,8 @@ export function buildCompanionRuntimeTurnInput(input: {
       parts: entry.parts.filter(
         (part) => part.type === 'text' || part.type === 'file',
       ),
+      // What this reply put on their screen, for recent replies only, so "is it the second one?" can be understood.
+      ...shownBy(entry, index >= input.history.length - 12),
     })),
     trusted_user_context: {
       user_id: input.userId,
