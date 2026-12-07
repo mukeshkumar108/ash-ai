@@ -441,7 +441,7 @@ function Plot({ lab, visual, settings, top }: { lab: Lab; visual: Extract<LabVis
   const now = computeLab(lab, settings)[output.id];
   return (
     <div className="cc-plot">
-      <div className="cc-axis"><span>{output.label} {withUnit(high, output.unit)}</span></div>
+      <div className="cc-axis"><span>{output.label} (scale up to {withUnit(high, output.unit)})</span></div>
       <div className="cc-plot-area">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="cc-chart" role="img" aria-label={`${output.label} against ${input.label}`}>
           <polyline fill="none" stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke" points={points.map(([a, v]) => `${px(a)},${py(v)}`).join(' ')} />
