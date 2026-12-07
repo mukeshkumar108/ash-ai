@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CARD_ANSWER_EVENT, type Component, type RuntimeCard } from '@/lib/runtime-cards';
 
@@ -216,6 +216,42 @@ function Interactive({ component }: { component: Component }) {
   }
 }
 
+/** A clip takes a minute or two: ask until it is ready, then play it. */
+function Clip({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<'making' | 'ready' | 'failed'>('making');
+  useEffect(() => {
+    let stopped = false;
+    let timer = 0;
+    let tries = 0;
+    const check = async () => {
+      const res = await fetch(src('video', jobId), { method: 'GET' }).catch(() => null);
+      if (stopped) return;
+      if (res?.status === 200) {
+        await res.body?.cancel();
+        return setState('ready');
+      }
+      tries += 1;
+      if (res?.status === 410 || res?.status === 404 || tries > 60) return setState('failed');
+      timer = window.setTimeout(check, 8000);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  if (state === 'ready') {
+    // biome-ignore lint/a11y/useMediaCaption: generated clips have no caption track
+    return <video controls playsInline className="max-h-96 w-full max-w-md rounded-xl border" src={src('video', jobId)} />;
+  }
+  return (
+    <div className={`${box} text-sm text-muted-foreground`}>
+      {state === 'making' ? '🎬 Making your clip… this takes a minute or two.' : 'The clip could not be made.'}
+    </div>
+  );
+}
+
 function Card({ card }: { card: RuntimeCard }) {
   switch (card.type) {
     case 'image':
@@ -225,6 +261,8 @@ function Card({ card }: { card: RuntimeCard }) {
           <img src={src('artifact', card.artifact_id)} alt={card.name ?? 'Generated picture'} className="max-h-96 w-auto max-w-full rounded-xl border" />
         </a>
       );
+    case 'video':
+      return <Clip jobId={card.job_id} />;
     case 'file':
       return (
         <a href={src('artifact', card.artifact_id)} className={`${box} block text-sm hover:bg-muted`} download>

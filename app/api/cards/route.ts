@@ -31,11 +31,15 @@ export async function GET(request: Request) {
         ? `${base}/v1/users/${user}/documents/${id}/export?companion_id=sophie&format=${format}`
         : kind === 'content'
           ? `${base}/v1/content/${id}/media?companion_id=sophie`
-          : null;
+          : kind === 'video'
+            ? `${base}/v1/users/${user}/videos/${id}?companion_id=sophie`
+            : null;
   if (!url) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const upstream = await fetch(url, { headers: { 'X-Companion-Runtime-Key': secret }, cache: 'no-store' });
-  if (!upstream.ok || !upstream.body) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  // A clip still being made: the card asks again.
+  if (upstream.status === 202) return new NextResponse(null, { status: 202 });
+  if (!upstream.ok || !upstream.body) return NextResponse.json({ error: 'Not found' }, { status: upstream.status === 410 ? 410 : 404 });
 
   const mime = upstream.headers.get('content-type') ?? 'application/octet-stream';
   // Pictures, audio and video play in the page; everything else downloads.

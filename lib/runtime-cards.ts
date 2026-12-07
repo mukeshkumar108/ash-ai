@@ -10,6 +10,7 @@ export type Component =
 
 export type RuntimeCard =
   | { type: 'image' | 'file'; artifact_id: string; name?: string }
+  | { type: 'video'; job_id: string }
   | { type: 'document'; document_id: string; title?: string; version?: number }
   | { type: 'content'; content_id: string; title?: string; kind?: string; minutes?: number; media?: { mime?: string } | null }
   | { type: 'interactive'; component: Component }
