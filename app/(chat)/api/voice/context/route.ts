@@ -1,3 +1,4 @@
+import { presignFilePartUrls } from '@/lib/blob-server';
 import { convertToUIMessages } from '@/lib/utils';
 import { getChatById, getMessagesByChatId } from '@/lib/db/queries';
 import { bearerVoiceClaims } from '@/lib/voice-session';
@@ -18,9 +19,10 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Forbidden' }, { status: 403 });
   }
   const messages = chat ? await getMessagesByChatId({ id: claims.cid }) : [];
-  const history = convertToUIMessages(messages)
-    .slice(-HISTORY_WINDOW)
-    .map((entry) => ({
+  // Pictures and documents already in the chat stay visible to her during the call (the last few messages that have them).
+  const recent = await presignFilePartUrls(convertToUIMessages(messages).slice(-HISTORY_WINDOW), claims.uid);
+  const history = recent
+    .map((entry, index) => ({
       id: entry.id,
       role: entry.role,
       content: entry.parts
@@ -28,6 +30,16 @@ export async function GET(request: Request) {
         .map((part) => ('text' in part ? part.text : ''))
         .join('\n'),
       created_at: entry.metadata?.createdAt,
+      ...(index >= recent.length - 8 && entry.parts.some((part) => part.type === 'file')
+        ? {
+            parts: entry.parts.flatMap((part) => {
+              const file = part as { type: string; url?: string; mediaType?: string; name?: string; filename?: string };
+              return file.type === 'file' && file.url && file.mediaType
+                ? [{ type: 'file', url: file.url, mediaType: file.mediaType, name: (file.name ?? file.filename ?? 'file').slice(-100) }]
+                : [];
+            }),
+          }
+        : {}),
     }))
     .filter((entry) => entry.content.trim().length > 0);
   return Response.json({

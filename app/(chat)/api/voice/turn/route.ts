@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
+import { getBlobPathname, isPrivateBlobUrl } from '@/lib/blob';
 import { cardsOf } from '@/lib/companion-cards/core';
+import { ownsObject } from '@/lib/object-ownership';
+import { voiceFileType } from '@/lib/voice-files';
 
 import { companionRuntimeMessageId } from '@/lib/companion-runtime';
 import { db, getChatById } from '@/lib/db/queries';
@@ -21,6 +24,7 @@ const bodySchema = z.object({
   next_session_state: z.record(z.unknown()).nullish(),
   reliability_status: z.enum(['reliable', 'uncertain', 'likely_garbled']).optional(),
   cards: z.array(z.record(z.unknown())).max(12).nullish(),          // what a tool made during the turn
+  attachments: z.array(z.string().min(1).max(2000)).max(8).nullish(),          // stored files shared during the turn
 });
 
 /**
@@ -44,13 +48,20 @@ export async function POST(request: Request) {
   const userMessageId = companionRuntimeMessageId('voice-user', claims.cid, body.turn_id);
   const assistantId = companionRuntimeMessageId('voice-assistant', claims.cid, body.turn_id);
   const userCreatedAt = new Date();
+  // Only files this person owns are kept on their message.
+  const files = (body.attachments ?? []).flatMap((url) => {
+    const type = voiceFileType(url);
+    return type && isPrivateBlobUrl(url) && ownsObject(claims.uid, getBlobPathname(url))
+      ? [{ type: 'file', url, ...type }]
+      : [];
+  });
   await db
     .insert(messageTable)
     .values({
       chatId: claims.cid,
       id: userMessageId,
       role: 'user',
-      parts: [{ type: 'text', text: body.user_text }] as never,
+      parts: [...files, { type: 'text', text: body.user_text }] as never,
       attachments: [],
       createdAt: userCreatedAt,
     })
