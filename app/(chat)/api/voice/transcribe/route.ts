@@ -2,6 +2,7 @@ import { auth } from '@/app/(auth)/auth';
 import {
   transcribeWithElevenLabs,
   transcribeWithLemonFox,
+  transcriptionTimeoutMs,
   validateVoiceUpload,
   VoiceProviderError,
 } from '@/lib/voice';
@@ -66,10 +67,10 @@ export async function POST(request: Request) {
         : 'elevenlabs';
     const configuredProviders = {
       lemonfox: lemonFoxApiKey
-        ? () => transcribeWithLemonFox({ file, apiKey: lemonFoxApiKey })
+        ? () => transcribeWithLemonFox({ file, apiKey: lemonFoxApiKey, timeoutMs: transcriptionTimeoutMs(durationMs) })
         : null,
       elevenlabs: elevenLabsApiKey
-        ? () => transcribeWithElevenLabs({ file, apiKey: elevenLabsApiKey })
+        ? () => transcribeWithElevenLabs({ file, apiKey: elevenLabsApiKey, timeoutMs: transcriptionTimeoutMs(durationMs) })
         : null,
     } as const;
     const providerOrder: Array<'lemonfox' | 'elevenlabs'> = [

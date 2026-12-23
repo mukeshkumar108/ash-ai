@@ -14,6 +14,9 @@ export const ACCEPTED_VOICE_TYPES = new Set([
   'audio/ogg',
   'audio/opus',
   'audio/wav',
+  'audio/vnd.wave', // what an iPhone calls a .wav file
+  'audio/wave',
+  'audio/x-wav',
   'audio/webm',
   'audio/x-m4a',
   'video/mp4',
@@ -38,6 +41,9 @@ export function validateVoiceUpload(file: Blob, durationMs: number) {
   }
   return null;
 }
+
+/** A long recording takes longer to write down: a tenth of its length on top of the usual wait. */
+export const transcriptionTimeoutMs = (durationMs: number) => 12_000 + Math.round(Math.min(durationMs, MAX_VOICE_DURATION_MS) / 10);
 
 export async function transcribeWithLemonFox({
   file,
