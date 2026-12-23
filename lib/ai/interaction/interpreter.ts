@@ -543,6 +543,15 @@ export async function commitInterpreterActions(input: {
           rejected.push({ action, reason: 'already_applied' });
           continue;
         }
+        // Read back as a due time only, with no reminder of its own: the tool's reminder at that moment under the same words is this item.
+        if (!firstWindow && effectiveDueIso) {
+          const near = await findPendingReminderNear(input.userId, new Date(effectiveDueIso));
+          const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+          if (near && (plain(near.title).includes(plain(action.title ?? '')) || plain(action.title ?? '').includes(plain(near.title)))) {
+            rejected.push({ action, reason: 'already_applied' });
+            continue;
+          }
+        }
         const created = await createTask({
           userId: input.userId,
           chatId: input.chatId,
