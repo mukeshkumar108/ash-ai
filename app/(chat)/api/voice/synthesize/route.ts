@@ -5,6 +5,7 @@ import {
   synthesizeWithElevenLabs,
   VoiceProviderError,
 } from '@/lib/voice';
+import { speakWithOpenRouter } from '@/lib/speech';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -41,11 +42,10 @@ export async function POST(request: Request) {
     const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
     const voiceId =
       process.env.ELEVENLABS_VOICE_ID?.trim() || DEFAULT_ELEVENLABS_VOICE_ID;
-    if (!apiKey)
-      return Response.json(
-        { error: 'Voice replies are unavailable.' },
-        { status: 503 },
-      );
+    if (!apiKey) {
+      const spoken = await speakWithOpenRouter(text);
+      return new Response(spoken, { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'audio/wav', 'Content-Length': String(spoken.byteLength) } });
+    }
 
     const { audio } = await synthesizeWithElevenLabs({ text, apiKey, voiceId });
     return new Response(audio, {

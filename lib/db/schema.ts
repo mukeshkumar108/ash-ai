@@ -33,6 +33,8 @@ export const user = pgTable('User', {
     'system',
   ),
   timeZone: varchar('time_zone', { length: 64 }),
+  /** What the person chose in the app: age range and interests from onboarding. Shown back to them; no behaviour depends on age. */
+  preferences: json('preferences'),
 });
 
 export type User = InferSelectModel<typeof user>;
@@ -822,3 +824,19 @@ export const turnAction = pgTable(
 );
 
 export type TurnAction = InferSelectModel<typeof turnAction>;
+
+export const foodEntry = pgTable(
+  'FoodEntry',
+  {
+    id: uuid('id').primaryKey().notNull().defaultRandom(),
+    userId: uuid('userId').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    eatenAt: timestamp('eatenAt').notNull(),
+    mealType: varchar('mealType', { length: 16 }).notNull(),
+    title: varchar('title', { length: 200 }).notNull(),
+    note: text('note'),
+    items: json('items').notNull(),
+    photoPathname: varchar('photoPathname', { length: 300 }),
+    createdAt: timestamp('createdAt').notNull().defaultNow(),
+  },
+  (table) => ({ byUserTime: index('FoodEntry_user_eaten_idx').on(table.userId, table.eatenAt) }),
+);

@@ -218,6 +218,13 @@
       "when": 1790078400000,
       "tag": "0031_cortex_candidate_receipt_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790164800000,
+      "tag": "0032_food_and_preferences",
+      "breakpoints": true
     }
   ]
 }

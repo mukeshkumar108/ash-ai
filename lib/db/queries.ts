@@ -414,6 +414,7 @@ function normalizeUserRow(row: CompatibleUserRow): User {
     languagePreference: row.languagePreference ?? 'en',
     themePreference: row.themePreference ?? 'system',
     timeZone: row.timeZone,
+    preferences: (row as { preferences?: unknown }).preferences ?? null,
   };
 }
 
@@ -540,6 +541,7 @@ export async function getUserById(id: string): Promise<UserProfileRow | null> {
         coalesce(to_jsonb(u)->>'language_preference', 'en') as "languagePreference",
         coalesce(to_jsonb(u)->>'theme_preference', 'system') as "themePreference"
         ,to_jsonb(u)->>'time_zone' as "timeZone"
+        ,to_jsonb(u)->'preferences' as "preferences"
       from "User" u
       where u.id = ${id}
       limit 1
