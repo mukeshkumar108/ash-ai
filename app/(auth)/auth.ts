@@ -3,6 +3,7 @@ import NextAuth, { type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { createGuestUser, getUser } from '@/lib/db/queries';
 import { generateDummyPassword } from '@/lib/db/utils';
+import { userForClerkToken } from '@/lib/clerk-identity';
 import { authConfig } from './auth.config';
 import type { DefaultJWT } from 'next-auth/jwt';
 
@@ -61,6 +62,14 @@ export const {
         if (!passwordsMatch) return null;
 
         return { ...user, type: 'regular' };
+      },
+    }),
+    Credentials({
+      id: 'clerk',
+      credentials: {},
+      async authorize({ token }: any) {
+        const user = await userForClerkToken(String(token ?? ''));
+        return user ? { id: user.id, email: user.email, type: 'regular' } : null;
       },
     }),
     Credentials({
