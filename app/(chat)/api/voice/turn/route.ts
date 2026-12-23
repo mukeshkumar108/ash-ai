@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { cardsOf } from '@/lib/companion-cards/core';
+
 import { companionRuntimeMessageId } from '@/lib/companion-runtime';
 import { db, getChatById } from '@/lib/db/queries';
 import { message as messageTable } from '@/lib/db/schema';
@@ -18,6 +20,7 @@ const bodySchema = z.object({
   assistant_text: z.string().min(1).max(20000),
   next_session_state: z.record(z.unknown()).nullish(),
   reliability_status: z.enum(['reliable', 'uncertain', 'likely_garbled']).optional(),
+  cards: z.array(z.record(z.unknown())).max(12).nullish(),          // what a tool made during the turn
 });
 
 /**
@@ -64,6 +67,7 @@ export async function POST(request: Request) {
     userCreatedAt,
     timeZone: claims.tz,
     recentContext: boundedRecentContext([]),
+    cards: cardsOf({ cards: body.cards }),
     transcriptReliability: {
       ...reliability,
       source: 'voice_stream',
