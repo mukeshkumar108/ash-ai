@@ -84,11 +84,15 @@ export async function putObject(
   const contentType = options.contentType || 'application/octet-stream';
   const { bucket, client } = s3Config();
   const key = withSuffix(pathname);
-  const res = await client.fetch(s3ObjectUrl(key), {
+  // Signed first, then sent with the bytes themselves: client.fetch re-wraps the body in a Request, which can go out as a
+  // stream with no length, and R2 refuses that.
+  const url = s3ObjectUrl(key);
+  const signed = await client.sign(url, {
     method: 'PUT',
     headers: { 'content-type': contentType },
     body: body as BodyInit,
   });
+  const res = await fetch(url, { method: 'PUT', headers: signed.headers, body: body as BodyInit, cache: 'no-store' });
   if (!res.ok) throw new Error(`S3 put failed: ${res.status}`);
   return { url: `s3://${bucket}/${key}`, pathname: key, contentType };
 }
