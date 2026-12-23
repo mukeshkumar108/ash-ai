@@ -1,4 +1,5 @@
 import { auth } from '@/app/(auth)/auth';
+import { DAILY_LIMIT_MESSAGE, overDailyLimit } from '@/lib/access';
 import { resolveUserTimeZone } from '@/lib/agent/timezone';
 import { getChatById, getUserById, saveChat } from '@/lib/db/queries';
 import { signVoiceToken } from '@/lib/voice-session';
@@ -9,6 +10,7 @@ export const runtime = 'nodejs';
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (await overDailyLimit(session.user.id)) return Response.json({ error: DAILY_LIMIT_MESSAGE }, { status: 429 });
   const wsUrl = process.env.VOICE_RUNTIME_WS_URL?.trim();
   if (!wsUrl) {
     return Response.json({ error: 'Voice is not configured' }, { status: 503 });

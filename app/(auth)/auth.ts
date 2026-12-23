@@ -4,6 +4,7 @@ import Credentials from 'next-auth/providers/credentials';
 import { createGuestUser, getUser } from '@/lib/db/queries';
 import { generateDummyPassword } from '@/lib/db/utils';
 import { userForClerkToken } from '@/lib/clerk-identity';
+import { guestsAllowed } from '@/lib/access';
 import { authConfig } from './auth.config';
 import type { DefaultJWT } from 'next-auth/jwt';
 
@@ -76,6 +77,7 @@ export const {
       id: 'guest',
       credentials: {},
       async authorize() {
+        if (!guestsAllowed()) return null;
         const [guestUser] = await createGuestUser();
         return { ...guestUser, type: 'guest' };
       },

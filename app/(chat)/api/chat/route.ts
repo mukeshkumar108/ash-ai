@@ -64,6 +64,7 @@ import {
 import { message as messageTable, user as userTable } from '@/lib/db/schema';
 import { convertToUIMessages, generateUUID } from '@/lib/utils';
 import { generateTitleFromUserMessage } from '../../actions';
+import { overDailyLimit } from '@/lib/access';
 import { isProductionEnvironment } from '@/lib/constants';
 import { postRequestBodySchema, type PostRequestBody } from './schema';
 import { sanitizeText } from '@/lib/ai/sanitize';
@@ -202,6 +203,9 @@ export async function POST(request: Request) {
 
       if (!session?.user) {
         return new ChatSDKError('unauthorized:chat').toResponse();
+      }
+      if (await overDailyLimit(session.user.id)) {
+        return new ChatSDKError('rate_limit:chat').toResponse();
       }
 
       const chat = await getChatById({ id });

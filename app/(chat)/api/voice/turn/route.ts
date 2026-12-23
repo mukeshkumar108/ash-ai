@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { z } from 'zod';
 
 import { getBlobPathname, isPrivateBlobUrl } from '@/lib/blob';
@@ -6,7 +7,8 @@ import { ownsObject } from '@/lib/object-ownership';
 import { voiceFileType } from '@/lib/voice-files';
 
 import { companionRuntimeMessageId } from '@/lib/companion-runtime';
-import { db, getChatById } from '@/lib/db/queries';
+import { db, getChatById, updateChatTitleById } from '@/lib/db/queries';
+import { generateTitleFromUserMessage } from '../../../actions';
 import { message as messageTable } from '@/lib/db/schema';
 import {
   boundedRecentContext,
@@ -66,6 +68,17 @@ export async function POST(request: Request) {
       createdAt: userCreatedAt,
     })
     .onConflictDoNothing();
+  // A call is created before anything is said: name it from what was first said, as a typed conversation is.
+  if (chat.title === 'Call') {
+    after(async () => {
+      try {
+        const title = await generateTitleFromUserMessage({ message: { id: userMessageId, role: 'user', parts: [{ type: 'text', text: body.user_text }] } });
+        await updateChatTitleById({ id: claims.cid, userId: claims.uid, title });
+      } catch (error) {
+        console.warn('[voice] title failed', { chatId: claims.cid, error: error instanceof Error ? error.message : 'Unknown error' });
+      }
+    });
+  }
   const reliability = mechanicalTranscriptReliability({ transcript: body.user_text });
   await persistRuntimeReply({
     assistantText: body.assistant_text,

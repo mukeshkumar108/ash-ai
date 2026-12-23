@@ -1,5 +1,6 @@
 import 'server-only';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { mayCreateAccount } from '@/lib/access';
 import { createUser, getUser } from '@/lib/db/queries';
 import { generateUUID } from '@/lib/utils';
 
@@ -29,6 +30,7 @@ export async function userForClerkToken(token: string) {
   if (!email) return null;
   let [user] = await getUser(email);
   if (!user) {
+    if (!mayCreateAccount(email)) return null;
     await createUser(email, generateUUID());
     [user] = await getUser(email);
   }
