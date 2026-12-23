@@ -1,4 +1,5 @@
 import { auth } from '@/app/(auth)/auth';
+import { DAILY_LIMIT_MESSAGE, overDailyLimit } from '@/lib/access';
 import { getChatAccessById, getMessageById } from '@/lib/db/queries';
 import {
   DEFAULT_ELEVENLABS_VOICE_ID,
@@ -21,7 +22,15 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const { chatId, messageId } = bodySchema.parse(await request.json());
+    const raw = await request.json();
+    // The app reads out words it already has on screen (a reply may not have its saved id there yet).
+    const words = z.object({ text: z.string().trim().min(1).max(4000) }).safeParse(raw);
+    if (words.success) {
+      if (await overDailyLimit(session.user.id)) return Response.json({ error: DAILY_LIMIT_MESSAGE }, { status: 429 });
+      const spoken = await speakWithOpenRouter(words.data.text);
+      return new Response(new Uint8Array(spoken), { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'audio/wav', 'Content-Length': String(spoken.byteLength) } });
+    }
+    const { chatId, messageId } = bodySchema.parse(raw);
     const chat = await getChatAccessById({ id: chatId });
     if (!chat || chat.userId !== session.user.id) {
       return Response.json({ error: 'Not found.' }, { status: 404 });
@@ -44,7 +53,7 @@ export async function POST(request: Request) {
       process.env.ELEVENLABS_VOICE_ID?.trim() || DEFAULT_ELEVENLABS_VOICE_ID;
     if (!apiKey) {
       const spoken = await speakWithOpenRouter(text);
-      return new Response(spoken, { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'audio/wav', 'Content-Length': String(spoken.byteLength) } });
+      return new Response(new Uint8Array(spoken), { headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'audio/wav', 'Content-Length': String(spoken.byteLength) } });
     }
 
     const { audio } = await synthesizeWithElevenLabs({ text, apiKey, voiceId });
