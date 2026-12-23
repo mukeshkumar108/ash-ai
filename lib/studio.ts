@@ -50,7 +50,7 @@ export async function makeImage({ userId, prompt, references = [], parentId, asp
   }
   const mediaType = body.data?.[0]?.media_type || 'image/jpeg';
   const stored = await putObject(`${userObjectPrefix(userId)}studio/picture.${mediaType.includes('png') ? 'png' : 'jpg'}`, Buffer.from(b64, 'base64'), { contentType: mediaType });
-  const [row] = await saveGeneration({
+  const made = {
     userId,
     modelId: STUDIO_IMAGE_MODEL,
     prompt: parent?.prompt ?? prompt,
@@ -60,6 +60,7 @@ export async function makeImage({ userId, prompt, references = [], parentId, asp
     parentOutputPathname: parentOutput ?? null,
     instruction: parent ? prompt : null,
     inputImages: references.map((pathname) => ({ pathname, mediaType: 'image/jpeg', role: 'reference' })) as never,
-  });
-  return row;
+  };
+  const [row] = await saveGeneration(made);
+  return { ...made, id: row.id, createdAt: new Date().toISOString() };
 }
