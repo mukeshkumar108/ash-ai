@@ -52,6 +52,7 @@ export interface RegisterActionState {
     | 'success'
     | 'failed'
     | 'user_exists'
+    | 'closed'
     | 'invalid_data';
 }
 
@@ -59,6 +60,11 @@ export const register = async (
   _: RegisterActionState,
   formData: FormData,
 ): Promise<RegisterActionState> => {
+  // A password account proves nothing about who owns the address, and Google or Apple sign-in later joins whatever account holds it: whoever registered first
+  // would keep a way in. So accounts are made by verified sign-in only, unless an operator opens this deliberately (local development).
+  if (process.env.ALLOW_WEB_REGISTRATION !== 'true') {
+    return { status: 'closed' };
+  }
   try {
     const validatedData = authFormSchema.parse({
       email: formData.get('email'),

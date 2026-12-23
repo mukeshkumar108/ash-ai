@@ -32,6 +32,8 @@ export default function Page() {
 
     if (state.status === 'user_exists') {
       toast({ type: 'error', description: 'Account already exists!' });
+    } else if (state.status === 'closed') {
+      toast({ type: 'error', description: 'New accounts are made in the Sophie app, with Google or Apple.' });
     } else if (state.status === 'failed') {
       toast({ type: 'error', description: 'Failed to create account!' });
     } else if (state.status === 'invalid_data') {
