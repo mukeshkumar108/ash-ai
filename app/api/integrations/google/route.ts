@@ -101,7 +101,10 @@ export async function POST(request: Request) {
       .filter(isOfferedGoogleCapability);
     const capabilities = chosen.length ? chosen : [FIRST_GOOGLE_CAPABILITY];
     const connectUrl = createGoogleConnectUrl(session.user.id, capabilities);
-    const response = NextResponse.redirect(connectUrl, 303);
+    // The mobile app opens the page in its own browser sheet, so it asks for the address instead of being redirected.
+    const response = request.headers.get('accept')?.includes('application/json')
+      ? NextResponse.json({ url: String(connectUrl) }, { headers: NO_STORE_HEADERS })
+      : NextResponse.redirect(connectUrl, 303);
     response.cookies.set(ASKED_COOKIE, capabilities.join(','), {
       httpOnly: true,
       sameSite: 'lax',
