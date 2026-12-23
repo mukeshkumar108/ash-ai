@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const base = process.env.COMPANION_RUNTIME_URL?.trim().replace(/\/$/u, '');
   const secret = (process.env.COMPANION_RUNTIME_KEY || process.env.COMPANION_RUNTIME_SECRET)?.trim();
   if (!base || !secret) return NextResponse.json({ error: 'Unavailable' }, { status: 503 });
-  if (!ID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (kind !== 'jobs' && !ID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const user = encodeURIComponent(session.user.id);
   const url =
@@ -37,7 +37,9 @@ export async function GET(request: Request) {
               ? `${base}/v1/users/${user}/audio/${id}?companion_id=sophie`
               : kind === 'job'
                 ? `${base}/v1/users/${user}/jobs/${id}?companion_id=sophie`
-                : null;
+                : kind === 'jobs'
+                  ? `${base}/v1/users/${user}/jobs?companion_id=sophie`
+                  : null;
   if (!url) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const upstream = await fetch(url, { headers: { 'X-Companion-Runtime-Key': secret }, cache: 'no-store' });
@@ -46,7 +48,7 @@ export async function GET(request: Request) {
   if (!upstream.ok || !upstream.body) return NextResponse.json({ error: 'Not found' }, { status: upstream.status === 410 ? 410 : 404 });
 
   // The state of background work is read again and again: never cached.
-  if (kind === 'job') return NextResponse.json(await upstream.json(), { headers: { 'Cache-Control': 'no-store' } });
+  if (kind === 'job' || kind === 'jobs') return NextResponse.json(await upstream.json(), { headers: { 'Cache-Control': 'no-store' } });
 
   const mime = upstream.headers.get('content-type') ?? 'application/octet-stream';
   // Pictures, audio and video play in the page; everything else downloads.

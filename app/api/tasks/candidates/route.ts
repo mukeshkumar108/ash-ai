@@ -5,35 +5,15 @@ import { listCommitmentCandidates } from '@/lib/synapse-cortex';
 
 export const dynamic = 'force-dynamic';
 
+/** Things the person said they would do that are not yet on their list. They decide whether to add them. */
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  try {
-    const result = await listCommitmentCandidates({
-      userId: session.user.id,
-      limit: 20,
-    });
-    if (!result) {
-      return NextResponse.json(
-        { ok: true, available: false, data: [] },
-        { headers: { 'cache-control': 'no-store' } },
-      );
-    }
-    return NextResponse.json(
-      { ok: true, available: result.available, data: result.candidates },
-      { headers: { 'cache-control': 'no-store' } },
-    );
-  } catch (error) {
-    return NextResponse.json(
-      {
-        ok: false,
-        available: false,
-        error:
-          error instanceof Error ? error.message : 'candidates_unavailable',
-      },
-      { status: 502 },
-    );
-  }
+  const result = await listCommitmentCandidates({ userId: session.user.id, limit: 10 });
+  return NextResponse.json(
+    { ok: true, data: (result?.candidates ?? []).map((c) => ({ key: c.key, title: c.title })) },
+    { headers: { 'cache-control': 'no-store' } },
+  );
 }
