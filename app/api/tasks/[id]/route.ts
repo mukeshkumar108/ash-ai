@@ -95,6 +95,7 @@ export async function PATCH(
         return editTask(userId, id, {
           title: input.title,
           notes: input.notes,
+          repeat: input.repeat,
           timeZone,
         });
       case 'snooze':

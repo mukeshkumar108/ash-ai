@@ -225,6 +225,13 @@
       "when": 1790164800000,
       "tag": "0032_food_and_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790251200000,
+      "tag": "0033_task_repeat",
+      "breakpoints": true
     }
   ]
 }

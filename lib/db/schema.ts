@@ -652,6 +652,7 @@ export const task = pgTable(
       .notNull()
       .default('pending'),
     dueAt: timestamp('dueAt'),
+    repeat: varchar('repeat', { length: 16 }),
     snoozeCount: integer('snoozeCount').notNull().default(0),
     source: varchar('source', { length: 24 }).notNull().default('conversation'),
     sourceMessageId: uuid('sourceMessageId').references(() => message.id, {

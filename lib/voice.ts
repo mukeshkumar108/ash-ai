@@ -1,7 +1,8 @@
 import 'server-only';
 
-export const MAX_VOICE_BYTES = 10 * 1024 * 1024;
-export const MAX_VOICE_DURATION_MS = 2 * 60 * 1000;
+// Room for a long, thought-through answer: ten minutes of 16 kHz speech is about 19 MB.
+export const MAX_VOICE_BYTES = 25 * 1024 * 1024;
+export const MAX_VOICE_DURATION_MS = 10 * 60 * 1000;
 export const DEFAULT_ELEVENLABS_VOICE_ID = 'YY7fzZmDizFQQv8XPAIY';
 
 export const ACCEPTED_VOICE_TYPES = new Set([
@@ -24,7 +25,7 @@ export class VoiceProviderError extends Error {}
 export function validateVoiceUpload(file: Blob, durationMs: number) {
   if (file.size === 0) return 'The recording is empty.';
   if (file.size > MAX_VOICE_BYTES)
-    return 'Voice notes must be 10MB or smaller.';
+    return 'Voice notes must be 25MB or smaller.';
   const mediaType = file.type.toLowerCase().split(';', 1)[0].trim();
   if (!ACCEPTED_VOICE_TYPES.has(mediaType)) {
     return 'Unsupported audio format.';
@@ -33,7 +34,7 @@ export function validateVoiceUpload(file: Blob, durationMs: number) {
     return 'A valid recording duration is required.';
   }
   if (durationMs > MAX_VOICE_DURATION_MS) {
-    return 'Voice notes must be 2 minutes or shorter.';
+    return 'Voice notes must be 10 minutes or shorter.';
   }
   return null;
 }

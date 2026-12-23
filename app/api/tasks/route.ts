@@ -86,6 +86,7 @@ export async function POST(request: Request) {
       endAt: window.endAt ?? null,
       label: window.label ?? null,
     })),
+    repeat: parsed.data.repeat ?? null,
     source: parsed.data.source ?? (parsed.data.chatId ? 'api' : 'manual'),
   });
   return NextResponse.json(

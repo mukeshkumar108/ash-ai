@@ -12,6 +12,7 @@ export const createTaskSchema = z.object({
   notes: z.string().trim().max(2000).nullish(),
   dueAt: z.coerce.date().nullish(),
   reminders: z.array(reminderWindowSchema).max(3).optional(),
+  repeat: z.enum(['daily', 'weekdays', 'weekly']).nullish(),
   // Provenance fields are NOT public-client settable: sourceMessageId and
   // materializedCandidateKey are owned by server-controlled internal paths
   // (fast-path interpreter / candidate promotion). Clients may only claim
@@ -28,6 +29,7 @@ export const mutateTaskSchema = z.discriminatedUnion('action', [
     action: z.literal('edit'),
     title: z.string().trim().min(1).max(280).optional(),
     notes: z.string().trim().max(2000).nullish(),
+    repeat: z.enum(['daily', 'weekdays', 'weekly']).nullish(),
   }),
   z.object({
     action: z.literal('snooze'),

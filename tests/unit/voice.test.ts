@@ -38,10 +38,10 @@ test.describe('voice-note adapters', () => {
         new Blob([new Uint8Array(MAX_VOICE_BYTES + 1)], { type: 'audio/webm' }),
         1000,
       ),
-    ).toContain('10MB');
+    ).toContain('25MB');
     expect(
       validateVoiceUpload(new Blob(['x'], { type: 'audio/webm' }), 120_001),
-    ).toContain('2 minutes');
+    ).toContain('10 minutes');
   });
 
   test('uploads binary data to LemonFox and returns canonical transcript text', async () => {

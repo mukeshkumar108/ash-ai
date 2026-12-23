@@ -14,6 +14,9 @@ import { postObjectState } from '@/lib/synapse-cortex';
 import { resolveCurrentBestChatId } from './anchoring';
 import { recordTurnAction } from './turn-actions';
 import { evaluateCommitment } from './reminder-state';
+import { sameTitle } from './similar';
+import { nextOccurrence, type Repeat } from './repeat';
+import { validTimeZone } from './runtime-view';
 
 /**
  * Canonical task/reminder domain. The app's Postgres is the single source of
@@ -57,6 +60,7 @@ export type CreateTaskInput = {
   notes?: string | null;
   dueAt?: Date | null;
   reminders?: ReminderWindowInput[];
+  repeat?: Repeat | null;
   sourceMessageId?: string | null;
   source?: TaskOrigin;
   // Fast-path provenance: enables slow→fast canonicalization in Cortex.
@@ -185,6 +189,16 @@ async function createTaskCore(
 ): Promise<TaskWithReminders> {
   const reminders = normalizeReminderWindows(input.reminders);
   const candidateKey = input.materializedCandidateKey ?? null;
+  // Something she heard or suggested that is already on the list is that item, not a second one. What the person types themselves is always kept.
+  if (input.source === 'conversation' || input.source === 'sophie_accepted' || input.source === undefined) {
+    const pending = await db.select().from(taskTable).where(and(eq(taskTable.userId, input.userId), eq(taskTable.status, 'pending')));
+    const wanted = input.dueAt ?? reminders[0]?.startAt ?? null;
+    const twin = pending.find((t) => sameTitle(t.title, input.title) && (!wanted || (t.dueAt !== null && Math.abs(t.dueAt.getTime() - wanted.getTime()) < 12 * 3_600_000)));
+    if (twin) {
+      const existing = await getTaskWithReminders(input.userId, twin.id);
+      if (existing) return existing;
+    }
+  }
   let created: Task;
   try {
     // Canonical row + reminders + the created TurnAction commit atomically so a
@@ -201,6 +215,7 @@ async function createTaskCore(
           title: input.title,
           notes: input.notes ?? null,
           dueAt: input.dueAt ?? null,
+          repeat: input.repeat ?? null,
           source: input.source ?? 'conversation',
           sourceMessageId: input.sourceMessageId ?? null,
           materializedCandidateKey: candidateKey,
@@ -724,6 +739,7 @@ async function editTaskCore(
   input: {
     title?: string;
     notes?: string | null;
+    repeat?: Repeat | null;
     timeZone?: string | null;
     provenance?: MutationProvenance;
   },
@@ -739,6 +755,7 @@ async function editTaskCore(
       .set({
         title: input.title?.trim() || row.title,
         notes: input.notes !== undefined ? input.notes : row.notes,
+        repeat: input.repeat !== undefined ? input.repeat : row.repeat,
         updatedAt: now,
         cortexVersion: row.cortexVersion + 1,
         cortexDirty: true,
@@ -923,8 +940,26 @@ export async function createTask(...args: Parameters<typeof createTaskCore>): Re
   void announceTasksChanged(typeof args[0] === 'string' ? args[0] : (args[0] as { userId?: string }).userId);
   return result;
 }
+/** A repeating item that has been done goes back on the list for its next time. The finished one stays, as the record that it was done. */
+async function bringRoundAgain(done: TaskWithReminders, now: Date, timeZone?: string | null) {
+  const repeat = done.repeat as Repeat;
+  const from = done.dueAt ?? done.reminders[0]?.startAt ?? now;
+  const next = nextOccurrence(from, repeat, now, validTimeZone(timeZone));
+  await createTask({
+    userId: done.userId,
+    chatId: done.chatId,
+    title: done.title,
+    notes: done.notes,
+    dueAt: next,
+    reminders: [{ startAt: next }],
+    repeat,
+    source: 'system',
+  }).catch((error) => console.warn('[tasks] next occurrence was not created', { taskId: done.id, error: String(error) }));
+}
+
 export async function completeTask(...args: Parameters<typeof completeTaskCore>): ReturnType<typeof completeTaskCore> {
   const result = await completeTaskCore(...args);
+  if (result.ok && result.task?.repeat) await bringRoundAgain(result.task, args[2]?.now ?? new Date(), args[2]?.timeZone);
   void announceTasksChanged(typeof args[0] === 'string' ? args[0] : (args[0] as { userId?: string }).userId);
   return result;
 }
