@@ -239,6 +239,13 @@
       "when": 1790251201000,
       "tag": "0034_check_in",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790251202000,
+      "tag": "0035_account_deletion",
+      "breakpoints": true
     }
   ]
 }

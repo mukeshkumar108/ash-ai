@@ -132,3 +132,23 @@ export async function readObjectDataUri(pathname: string): Promise<string | null
     return null;
   }
 }
+
+/** Every object under a prefix (S3 ListObjectsV2), for removing what one person stored. */
+export async function listObjects(prefix: string): Promise<string[]> {
+  const { endpoint, bucket, client } = s3Config();
+  const keys: string[] = [];
+  let next = '';
+  do {
+    const url = new URL(`${endpoint}/${bucket}`);
+    url.searchParams.set('list-type', '2');
+    url.searchParams.set('prefix', prefix);
+    if (next) url.searchParams.set('continuation-token', next);
+    const res = await client.fetch(url.toString(), { method: 'GET' });
+    if (!res.ok) throw new Error(`S3 list failed: ${res.status}`);
+    const xml = await res.text();
+    const plain = (v: string) => v.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    keys.push(...[...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => plain(m[1])));
+    next = plain(xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/)?.[1] ?? '');
+  } while (next);
+  return keys;
+}

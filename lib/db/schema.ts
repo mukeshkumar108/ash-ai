@@ -854,3 +854,10 @@ export const checkIn = pgTable('CheckIn', {
   lastSentOn: varchar('lastSentOn', { length: 10 }),
   recent: json('recent').$type<string[]>().notNull().default([]),
 });
+
+/** Accounts whose owner asked for deletion. Only the id is kept: her memory of them is erased afterwards and this records that it was. */
+export const accountDeletion = pgTable('AccountDeletion', {
+  userId: uuid('userId').primaryKey(),
+  requestedAt: timestamp('requestedAt').notNull().defaultNow(),
+  memoryErasedAt: timestamp('memoryErasedAt'),
+});
