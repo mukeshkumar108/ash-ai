@@ -232,6 +232,13 @@
       "when": 1790251200000,
       "tag": "0033_task_repeat",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1790251201000,
+      "tag": "0034_check_in",
+      "breakpoints": true
     }
   ]
 }

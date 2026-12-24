@@ -390,6 +390,10 @@ export async function executeCompanionRuntimeProactiveTick(input: {
   conversation_id: string;
   anchor_message_id: string;
   trigger: string;
+  companion_id?: string;
+  today?: string[];
+  earlier?: string[];
+  trusted_user_context?: Record<string, unknown>;
   now: string;
   timezone: string;
   recent_history: Array<{

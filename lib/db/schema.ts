@@ -841,3 +841,16 @@ export const foodEntry = pgTable(
   },
   (table) => ({ byUserTime: index('FoodEntry_user_eaten_idx').on(table.userId, table.eatenAt) }),
 );
+
+/** A morning check-in the person switched on: when, where to send it, and what was said lately so it is not repeated. */
+export const checkIn = pgTable('CheckIn', {
+  userId: uuid('userId')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  at: varchar('at', { length: 5 }).notNull().default('08:00'),
+  timeZone: varchar('timeZone', { length: 64 }).notNull().default('Europe/London'),
+  pushToken: varchar('pushToken', { length: 200 }),
+  lastSentOn: varchar('lastSentOn', { length: 10 }),
+  recent: json('recent').$type<string[]>().notNull().default([]),
+});
